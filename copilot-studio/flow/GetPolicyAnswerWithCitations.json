@@ -1,0 +1,210 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_commondataserviceforapps": {
+        "api": {
+          "name": "shared_commondataserviceforapps"
+        },
+        "connection": {
+          "connectionReferenceLogicalName": "new_sharedcommondataserviceforapps_7df67"
+        },
+        "runtimeSource": "embedded"
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "manual": {
+          "type": "Request",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "description": "What are the accommodation limits?",
+                  "title": "UserQuestion",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true
+                }
+              },
+              "required": [
+                "text"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "HTTP": {
+          "type": "Http",
+          "inputs": {
+            "uri": "https://citations-demo-search.search.windows.net/indexes/policy-citations-chunk-index/docs/search?api-version=2025-11-01-preview",
+            "method": "POST",
+            "headers": {
+              "Content-Type": "application/json",
+              "api-key": "@{appsettings('SearchKey')}"
+            },
+            "body": {
+              "search": "@triggerBody()?['text']",
+              "queryType": "semantic",
+              "semanticConfiguration": "policy-semantic-config",
+              "queryLanguage": "en-us",
+              "top": 5,
+              "select": "id,content,source,parent_id,chunk_index",
+              "captions": "extractive|highlight-true",
+              "answers": "extractive|count-1"
+            }
+          },
+          "runAfter": {},
+          "runtimeConfiguration": {
+            "contentTransfer": {
+              "transferMode": "Chunked"
+            }
+          }
+        },
+        "Compose_UniqueSources": {
+          "type": "Compose",
+          "inputs": "@union(body('Select_Sources'), body('Select_Sources'))",
+          "runAfter": {
+            "Select_Sources": [
+              "SUCCEEDED"
+            ]
+          }
+        },
+        "Respond_to_the_agent": {
+          "type": "Response",
+          "kind": "Skills",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "genresponse": {
+                  "title": "genResponse",
+                  "description": "",
+                  "type": "string",
+                  "x-ms-content-hint": "TEXT",
+                  "x-ms-dynamically-added": true
+                }
+              },
+              "additionalProperties": {}
+            },
+            "statusCode": 200,
+            "body": {
+              "genresponse": "@{outputs('Run_a_prompt')?['body/responsev2/predictionOutput']?['text']}"
+            }
+          },
+          "runAfter": {
+            "Run_a_prompt": [
+              "SUCCEEDED"
+            ]
+          }
+        },
+        "Run_a_prompt": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "recordId": "27a2226b-292c-41b5-96b1-28a960d0ebef",
+              "item/requestv2/CombinedPrompt": "@outputs('Compose_CustomPrompt')"
+            },
+            "host": {
+              "apiId": "providers/Microsoft.ProcessSimple/operationGroups/aibuilder",
+              "operationId": "aibuilderpredict_customprompt",
+              "connectionName": "shared_commondataserviceforapps"
+            }
+          },
+          "runAfter": {
+            "Compose_CustomPrompt": [
+              "SUCCEEDED"
+            ]
+          }
+        },
+        "Compose_PromptUserQuestion": {
+          "type": "Compose",
+          "inputs": "@triggerBody()?['text']",
+          "runAfter": {
+            "HTTP": [
+              "SUCCEEDED"
+            ]
+          }
+        },
+        "Compose_CustomPrompt": {
+          "type": "Compose",
+          "inputs": "You are a company policy assistant. Use only the provided excerpts to answer the user's question completely and accurately. Do not invent information.\n\nUser question:\n\"@{outputs('Compose_PromptUserQuestion')}\"\n\nRetrieved policy excerpts:\n@{body('Join_ContentLines')}\n\nGuidelines:\n- Combine the excerpts into a clear, well‑structured answer.\n- Mention limits / numbers exactly.\n- If excerpts cover only part of the topic, say so.\n- End with a separate single citation line.\n\nSource:\n@{outputs('Join_UniqueSources')}",
+          "runAfter": {
+            "Join_UniqueSources": [
+              "SUCCEEDED"
+            ]
+          }
+        },
+        "Select_ContentLines": {
+          "type": "Select",
+          "inputs": {
+            "from": "@body('HTTP')?['value']",
+            "select": {
+              "": "@concat('- ', item()?['content'])"
+            }
+          },
+          "runAfter": {
+            "Compose_PromptUserQuestion": [
+              "SUCCEEDED"
+            ]
+          }
+        },
+        "Join_ContentLines": {
+          "type": "Join",
+          "inputs": {
+            "from": "@body('Select_ContentLines')",
+            "joinWith": "\\n"
+          },
+          "runAfter": {
+            "Select_ContentLines": [
+              "SUCCEEDED"
+            ]
+          }
+        },
+        "Select_Sources": {
+          "type": "Select",
+          "inputs": {
+            "from": "@body('HTTP')?['value']",
+            "select": {
+              "": "@last(split(item()?['source'], '/'))"
+            }
+          },
+          "runAfter": {
+            "Join_ContentLines": [
+              "SUCCEEDED"
+            ]
+          }
+        },
+        "Join_UniqueSources": {
+          "type": "Join",
+          "inputs": {
+            "from": "@outputs('Compose_UniqueSources')",
+            "joinWith": ","
+          },
+          "runAfter": {
+            "Compose_UniqueSources": [
+              "SUCCEEDED"
+            ]
+          }
+        }
+      },
+      "outputs": {}
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}
