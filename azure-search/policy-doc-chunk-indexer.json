@@ -1,0 +1,35 @@
+{
+  "@odata.context": "https://citations-demo-search.search.windows.net/$metadata#indexers/$entity",
+  "@odata.etag": "\"0x8DE7BC42393E68F\"",
+  "name": "policy-doc-chunk-indexer",
+  "description": null,
+  "dataSourceName": "policy-pdf-datasource",
+  "skillsetName": "policy-citation-skillset",
+  "targetIndexName": "policy-citations-chunk-index",
+  "disabled": null,
+  "schedule": null,
+  "parameters": {
+    "batchSize": null,
+    "maxFailedItems": null,
+    "maxFailedItemsPerBatch": null,
+    "configuration": {
+      "dataToExtract": "contentAndMetadata",
+      "parsingMode": "default"
+    }
+  },
+  "fieldMappings": [
+    {
+      "sourceFieldName": "metadata_storage_path",
+      "targetFieldName": "parent_id",
+      "mappingFunction": {
+        "name": "base64Encode",
+        "parameters": {
+          "useHttpServerUtilityUrlTokenEncode": false
+        }
+      }
+    }
+  ],
+  "outputFieldMappings": [],
+  "cache": null,
+  "encryptionKey": null
+}

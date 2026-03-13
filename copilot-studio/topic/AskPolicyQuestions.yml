@@ -1,0 +1,28 @@
+kind: AdaptiveDialog
+modelDescription: This topic answers employee questions about company policies with citations from PDFs.
+beginDialog:
+  kind: OnRecognizedIntent
+  id: main
+  intent: {}
+  actions:
+    - kind: InvokeFlowAction
+      id: invokeFlowAction_RFRB13
+      input:
+        binding:
+          text: =System.LastMessage.Text
+
+      output:
+        binding:
+          genresponse: Topic.genResponse
+
+      flowId: 6c747dff-6d19-f111-8341-6045bdd17647
+
+    - kind: SendActivity
+      id: sendActivity_QtlD6f
+      activity: "{Topic.genResponse}"
+
+    - kind: EndDialog
+      id: goXHeh
+
+inputType: {}
+outputType: {}

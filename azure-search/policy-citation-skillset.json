@@ -1,0 +1,60 @@
+{
+  "@odata.etag": "\"0x8DE7BC15361968D\"",
+  "name": "policy-citation-skillset",
+  "description": "Split extracted PDF text into sentence-level chunks and project them",
+  "skills": [
+    {
+      "@odata.type": "#Microsoft.Skills.Text.SplitSkill",
+      "name": "split-into-sentences",
+      "context": "/document",
+      "defaultLanguageCode": "en",
+      "textSplitMode": "sentences",
+      "inputs": [
+        {
+          "name": "text",
+          "source": "/document/content",
+          "inputs": []
+        }
+      ],
+      "outputs": [
+        {
+          "name": "textItems",
+          "targetName": "sentences"
+        },
+        {
+          "name": "ordinalPositions",
+          "targetName": "ordinals"
+        }
+      ]
+    }
+  ],
+  "indexProjections": {
+    "selectors": [
+      {
+        "targetIndexName": "policy-citations-chunk-index",
+        "parentKeyFieldName": "parent_id",
+        "sourceContext": "/document/sentences/*",
+        "mappings": [
+          {
+            "name": "content",
+            "source": "/document/sentences/*",
+            "inputs": []
+          },
+          {
+            "name": "source",
+            "source": "/document/metadata_storage_name",
+            "inputs": []
+          },
+          {
+            "name": "chunk_index",
+            "source": "/document/ordinals/*",
+            "inputs": []
+          }
+        ]
+      }
+    ],
+    "parameters": {
+      "projectionMode": "skipIndexingParentDocuments"
+    }
+  }
+}
